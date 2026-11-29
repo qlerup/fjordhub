@@ -17,7 +17,7 @@ ALLOWED_TYPES = {
     "fjordparcel": {"tracking_added", "tracking_event", "tracking_snapshot"},
     "fjordlens": {"upload_finished"},
     "fjordvpn": {"vpn_failed", "vpn_recovered", "vpn_port_changed"},
-    "fjordseed": {"rss_started", "rss_completed", "download_started", "download_completed", "download_deleted"},
+    "fjordseed": {"rss_started", "rss_completed", "download_started", "download_completed", "download_deleted", "tracker_prewarning"},
 }
 EVENT_ID = re.compile(r"[A-Za-z0-9_.:-]{1,120}\Z")
 COPENHAGEN = ZoneInfo("Europe/Copenhagen")
@@ -178,6 +178,9 @@ def notification_text(app_id, entry):
         if count or entry['status'] != 'completed':
             blocks.append('Se fejl og mulighed for genkørsel i FjordLens.')
         return '\n\n'.join(blocks)
+    if kind == 'tracker_prewarning':
+        return ('NordicBytes · Hit-and-run-forvarsel\n\n' + entry['filename']
+                + '\n\nKontrollér, at torrenten seeder, så du undgår en permanent advarsel.')
     if kind == 'download_deleted':
         from .bot_queries import decimal
         reason = ('Ratio-mål nået: ' + decimal(entry['ratio_limit']) + ':1' if entry['reason'] == 'ratio' else
@@ -244,10 +247,10 @@ class NotificationStore:
             row = con.execute("SELECT queued FROM events WHERE app_id=? AND event_id=?",
                               (app_id, entry["event_id"])).fetchone()
             # Not installed yet: still keep history for "what downloaded today?".
-            notify = entry["type"] in {"vpn_failed", "vpn_recovered", "vpn_port_changed", "rss_started", "rss_completed", "download_deleted", "upload_finished", "tracking_added", "tracking_event", "tracking_snapshot"}
+            notify = entry["type"] in {"vpn_failed", "vpn_recovered", "vpn_port_changed", "rss_started", "rss_completed", "download_deleted", "tracker_prewarning", "upload_finished", "tracking_added", "tracking_event", "tracking_snapshot"}
             if row["queued"] == 0 and notify and matrix_hub._state().get("phase") == "ready":
                 allowed = matrix_hub._load(matrix_hub.bot_dir / "config.json").get("allowed_users", [])
-                if app_id == 'fjordparcel' and not any(isinstance(r, str) and r.startswith('@') for r in allowed[:50]):
+                if (app_id == 'fjordparcel' or entry['type'] == 'tracker_prewarning') and not any(isinstance(r, str) and r.startswith('@') for r in allowed[:50]):
                     return {"ok": True, "queued": False, "duplicate": False}
                 for recipient in allowed[:50]:
                     if not isinstance(recipient, str) or not recipient.startswith("@"):

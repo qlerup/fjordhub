@@ -4,6 +4,21 @@ from services.notification_events import clean_event, notification_text, Notific
 from services.matrix_hub import MatrixHub
 
 
+def test_tracker_prewarning_retries_until_recipient_configured(tmp_path):
+    store = NotificationStore(tmp_path)
+    matrix = MatrixHub(tmp_path)
+    matrix._save_state(phase='ready')
+    event = dict(type='tracker_prewarning', event_id='prewarn-1', filename='Example.S01E02')
+    matrix._save(matrix.bot_dir/'config.json', {'allowed_users': []})
+    assert not store.record('fjordseed', event, matrix)['queued']
+    matrix._save(matrix.bot_dir/'config.json', {'allowed_users': ['@owner:test']})
+    assert store.record('fjordseed', event, matrix)['queued']
+    assert store.record('fjordseed', event, matrix)['duplicate']
+    message, = (matrix.bot_dir/'outbox').glob('*.json')
+    text = json.loads(message.read_text(encoding='utf-8'))['text']
+    assert 'NordicBytes' in text and 'Example.S01E02' in text and 'seeder' in text
+
+
 def event(**changes):
     return dict(type='download_deleted',event_id='deleted-123',filename='Example.Show.S02E03.1080p.mkv',
                 reason='time',ratio_limit=1,seed_hours=49,library_retained=False,**changes)
