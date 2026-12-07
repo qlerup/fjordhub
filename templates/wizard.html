@@ -392,6 +392,14 @@ VALUES[{{ field.key | tojson }}] = {{ (field.default or '') | tojson }};
 {% endif %}
 {% endfor %}
 {% endfor %}
+if (APP_ID === 'advent-calendar' && !VALUES.HUB_HTTPS_URL) {
+  const hubUrl = document.getElementById('f-HUB_HTTPS_URL');
+  const configured = {{ config.get('FJORDHUB_TRANSPORT_POLICY').public_url | default('') | tojson }};
+  if (hubUrl) {
+    hubUrl.value = configured || (location.protocol === 'https:' ? location.origin : '');
+    VALUES.HUB_HTTPS_URL = hubUrl.value;
+  }
+}
 // Sync secret values after DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
   {% for step in steps %}
@@ -499,6 +507,15 @@ let installSubmitted = false;
 async function startInstall() {
   if (installSubmitted) return;
   if (APP_ID === 'fjordflix' && !validateMediaGuide()) return;
+  if (APP_ID === 'advent-calendar') {
+    const field = document.getElementById('f-HUB_HTTPS_URL');
+    if (field && !/^https:\/\/[^/]+\/?$/i.test(field.value.trim())) {
+      showPanel(Number(field.closest('.wizard-panel').id.split('-')[1]));
+      field.focus();
+      alert('Angiv FjordHubs HTTPS-adresse før installation.');
+      return;
+    }
+  }
   installSubmitted = true;
   document.getElementById('btn-install').disabled = true;
   // Collect all values including secrets

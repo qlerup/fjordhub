@@ -3524,6 +3524,16 @@ def install_app(app_id):
     env_values = body.get("env", {})
     try:
         env_values = validate_install_values(a, env_values)
+        if app_id == 'advent-calendar':
+            from services.transport_security import TransportPolicy
+            address = env_values.get('HUB_HTTPS_URL') or app.config['FJORDHUB_TRANSPORT_POLICY'].public_url
+            try:
+                address = TransportPolicy.from_config(address).public_url
+            except ValueError:
+                address = ''
+            if not address:
+                raise ValueError('Angiv FjordHubs HTTPS-adresse før installation.')
+            env_values['HUB_HTTPS_URL'] = address
     except ValueError as exc:
         return jsonify(ok=False, error=str(exc)), 400
     media_choice = body.get('media_gateway') if app_id == 'fjordflix' else None
