@@ -50,8 +50,8 @@
       "manifest_url": "https://raw.githubusercontent.com/qlerup/fjorddrop/main/fjordhub.json"
     },
     {
-      "id": "fjordjul",
-      "manifest_url": "https://raw.githubusercontent.com/qlerup/fjordjul/main/fjordhub.json"
+      "id": "advent-calendar",
+      "manifest_url": "https://raw.githubusercontent.com/qlerup/advent-calendar/main/fjordhub.json"
     }
   ]
 }
