@@ -581,10 +581,21 @@ class UpdateManager:
 
     def _run_update(self, app_def: dict, install_dir: Path) -> None:
         app_id = app_def["id"]
+        from contextlib import ExitStack
+        from services.lens_update_gate import maintenance
+        gate = ExitStack()
         legacy_3d = None
         legacy_stopped = False
         try:
             self._append_job_log(app_id, f"[{_now_iso()}] Starter opdatering af {app_def.get('name', app_id)}")
+            if app_id == 'fjordlens':
+                def waiting():
+                    label = "Opdatering i kø – venter på upload og efterbehandling"
+                    self._set_job(app_id, {"label": label})
+                    self._append_job_log(app_id, label)
+                gate.enter_context(maintenance(install_dir / ".fjordlens-update", waiting))
+                self._set_job(app_id, {"label": "Opdaterer..."})
+
             info = self._git_info(install_dir, fetch=True)
             if not info.get("ok", False):
                 raise RuntimeError(info.get("fetch_error") or info.get("error") or "Kunne ikke tjekke git-status")
@@ -758,3 +769,5 @@ class UpdateManager:
                     "error": str(error),
                 },
             )
+        finally:
+            gate.close()
